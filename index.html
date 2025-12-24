@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Procedural Planet Simulation</title>
+    <style>
+        body { margin: 0; overflow: hidden; background: #000; }
+        #canvas-container { width: 100vw; height: 100vh; }
+        #gui-container { position: absolute; top: 10px; right: 10px; z-index: 100; }
+        .instructions {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            color: #fff;
+            font-family: sans-serif;
+            background: rgba(0,0,0,0.5);
+            padding: 15px;
+            border-radius: 8px;
+            pointer-events: none;
+            backdrop-filter: blur(5px);
+        }
+    </style>
+</head>
+<body>
+    <div id="canvas-container"></div>
+    <div id="gui-container"></div>
+    <div class="instructions">
+        <b>Controls:</b><br/>
+        Orbit: Drag (Rotate), Scroll (Zoom)<br/>
+        Move (Surface): W/A/S/D<br/>
+        Jump: Space | Jetpack: Shift<br/>
+        Mode Switch: Click GUI 'Toggle Mode'
+    </div>
+    <script type="module" src="/src/main.js"></script>
+</body>
+</html>
