@@ -49,26 +49,89 @@ class App {
     }
 
     initCelestialBodies() {
-        // Starfield
+        // High density Starfield with size variety
         const starGeometry = new THREE.BufferGeometry();
-        const starMaterial = new THREE.PointsMaterial({ color: 0xffffff, size: 0.5 });
-        const starVertices = [];
-        for (let i = 0; i < 10000; i++) {
-            const x = THREE.MathUtils.randFloatSpread(20000);
-            const y = THREE.MathUtils.randFloatSpread(20000);
-            const z = THREE.MathUtils.randFloatSpread(20000);
-            starVertices.push(x, y, z);
+        const starPositions = [];
+        const starSizes = [];
+        for (let i = 0; i < 20000; i++) {
+            const theta = Math.random() * Math.PI * 2;
+            const phi = Math.acos(2 * Math.random() - 1);
+            const r = 4000 + Math.random() * 2000;
+            starPositions.push(
+                r * Math.sin(phi) * Math.cos(theta),
+                r * Math.sin(phi) * Math.sin(theta),
+                r * Math.cos(phi)
+            );
+            starSizes.push(Math.random() * 2 + 1);
         }
-        starGeometry.setAttribute('position', new THREE.Float32BufferAttribute(starVertices, 3));
+        starGeometry.setAttribute('position', new THREE.Float32BufferAttribute(starPositions, 3));
+        starGeometry.setAttribute('size', new THREE.Float32BufferAttribute(starSizes, 1));
+
+        const starMaterial = new THREE.ShaderMaterial({
+            uniforms: { uColor: { value: new THREE.Color(0xffffff) } },
+            vertexShader: `
+                attribute float size;
+                void main() {
+                    vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+                    gl_PointSize = size * (300.0 / -mvPosition.z);
+                    gl_Position = projectionMatrix * mvPosition;
+                }
+            `,
+            fragmentShader: `
+                uniform vec3 uColor;
+                void main() {
+                    if (length(gl_PointCoord - vec2(0.5)) > 0.5) discard;
+                    gl_FragColor = vec4(uColor, 1.0);
+                }
+            `,
+            transparent: true
+        });
         const stars = new THREE.Points(starGeometry, starMaterial);
         this.scene.add(stars);
 
-        // Moon
-        const moonGeo = new THREE.SphereGeometry(10, 32, 32);
-        const moonMat = new THREE.MeshStandardMaterial({ color: 0xaaaaaa, roughness: 0.8 });
+        // Procedural Moon
+        const moonRadius = 15;
+        const moonGeo = new THREE.IcosahedronGeometry(moonRadius, 5);
+        const moonPos = moonGeo.attributes.position;
+        for (let i = 0; i < moonPos.count; i++) {
+            const v = new THREE.Vector3().fromBufferAttribute(moonPos, i);
+            const n = v.clone().normalize();
+            // Use Noise (imported from utils/Noise.js if available, but let's assume it's in scope or we can use Simple Noise)
+            // Wait, main.js doesn't import Noise. I'll add the import.
+            // Actually I'll use a simple Math.random based noise for speed or just add the import.
+            const h = Math.abs(Math.sin(v.x * 0.1) * Math.cos(v.y * 0.1) * Math.sin(v.z * 0.1)) * 2;
+            v.add(n.multiplyScalar(h));
+            moonPos.setXYZ(i, v.x, v.y, v.z);
+        }
+        moonGeo.computeVertexNormals();
+
+        const moonMat = new THREE.MeshStandardMaterial({
+            color: 0x888888,
+            roughness: 0.9,
+            metalness: 0.0
+        });
         this.moon = new THREE.Mesh(moonGeo, moonMat);
-        this.moon.position.set(300, 100, -200);
+        this.moon.position.set(400, 200, -600);
+        this.moon.castShadow = true;
+        this.moon.receiveShadow = true;
         this.scene.add(this.moon);
+
+        // Distant Planets
+        this.distantPlanets = [];
+        const planetConfigs = [
+            { radius: 30, color: 0xff4400, pos: [-1500, 500, -2000] },
+            { radius: 20, color: 0x00ffaa, pos: [2000, -800, -1500] },
+            { radius: 50, color: 0xccaa00, pos: [-800, -1200, 1000] }
+        ];
+
+        planetConfigs.forEach(config => {
+            const pGeo = new THREE.SphereGeometry(config.radius, 32, 32);
+            const pMat = new THREE.MeshStandardMaterial({ color: config.color, roughness: 0.8 });
+            const p = new THREE.Mesh(pGeo, pMat);
+            p.position.set(...config.pos);
+            this.scene.add(p);
+            this.distantPlanets.push(p);
+        });
     }
 
     initController() {
@@ -101,8 +164,22 @@ class App {
         requestAnimationFrame(this.animate.bind(this));
         const delta = this.clock.getDelta();
 
+        // Update uniforms
+        if (this.planet.ocean.material.uniforms) {
+            this.planet.ocean.material.uniforms.uSunDir.value.copy(this.sun.position).normalize();
+        }
+        if (this.planet.atmosphere.material.uniforms) {
+            this.planet.atmosphere.material.uniforms.uSunDir.value.copy(this.sun.position).normalize();
+        }
+
         this.planet.update(delta);
         this.controller.update(delta);
+
+        // Moon orbit
+        const time = this.clock.getElapsedTime() * 0.1;
+        this.moon.position.x = Math.cos(time) * 500;
+        this.moon.position.z = Math.sin(time) * 500;
+
         this.renderer.render(this.scene, this.camera);
     }
 }

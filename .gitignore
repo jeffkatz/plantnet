@@ -1,0 +1,25 @@
+# Logs
+logs/timer_log.md
+!logs/timer_log.md
+logs/*.log
+
+# Project specific
+agent_runs/
+artefacts/
+
+# Node.js
+node_modules/
+dist/
+dist-ssr/
+*.local
+
+# Editor folders
+.vscode/
+.idea/
+.DS_Store
+
+# Common
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*

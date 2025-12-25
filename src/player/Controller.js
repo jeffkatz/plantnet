@@ -73,13 +73,7 @@ export class Controller {
     updatePlayer(delta) {
         const up = this.playerData.position.clone().normalize();
 
-        // Forward vector (perpendicular to up)
-        const forward = new THREE.Vector3(0, 0, -1);
-        const right = new THREE.Vector3(1, 0, 0);
-
-        // Apply rotation based on theta/phi (local space)
-        // This is tricky because we are on a sphere.
-        // We'll use a local basis.
+        // Local basis for movement
         const basisQuat = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), up);
 
         const moveDir = new THREE.Vector3();
@@ -87,19 +81,18 @@ export class Controller {
         if (this.keys['KeyS']) moveDir.z += 1;
         if (this.keys['KeyA']) moveDir.x -= 1;
         if (this.keys['KeyD']) moveDir.x += 1;
-        moveDir.normalize();
 
-        // Rotate moveDir by our look rotation
-        const lookRot = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), this.playerData.theta);
-        moveDir.applyQuaternion(lookRot);
+        if (moveDir.length() > 0) {
+            moveDir.normalize();
+            // Rotate moveDir by our look rotation (theta is horizontal look)
+            const lookRot = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), this.playerData.theta);
+            moveDir.applyQuaternion(lookRot);
+            // Transform to world space on sphere
+            moveDir.applyQuaternion(basisQuat);
+            this.playerData.position.add(moveDir.multiplyScalar(this.playerData.moveSpeed * delta));
+        }
 
-        // Transform to world space on sphere
-        moveDir.applyQuaternion(basisQuat);
-
-        // Movement
-        this.playerData.position.add(moveDir.multiplyScalar(this.playerData.moveSpeed * delta));
-
-        // Gravity
+        // Gravity toward center
         const gravityStrength = 30;
         const gravity = up.clone().multiplyScalar(-gravityStrength * delta);
         this.playerData.velocity.add(gravity);
@@ -122,13 +115,19 @@ export class Controller {
 
         if (altitude < this.playerData.height) {
             this.playerData.position.copy(currentUp.multiplyScalar(groundHeight + this.playerData.height));
-            this.playerData.velocity.set(0, 0, 0);
+            // Keep some velocity if sliding? No, simple for now.
+            this.playerData.velocity.projectOnPlane(currentUp);
+            if (this.playerData.velocity.length() < 0.1) this.playerData.velocity.set(0, 0, 0);
             this.playerData.isJumping = false;
         }
 
         // Update Camera
         this.camera.position.copy(this.playerData.position);
-        const lookQuat = new THREE.Quaternion().setFromEuler(new THREE.Euler(this.playerData.phi, this.playerData.theta, 0, 'YXZ'));
-        this.camera.quaternion.copy(basisQuat).multiply(lookQuat);
+
+        // Create full rotation: Basis (up on sphere) * Horizontal Look (theta) * Vertical Look (phi)
+        const horizontalLook = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), this.playerData.theta);
+        const verticalLook = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), this.playerData.phi);
+
+        this.camera.quaternion.copy(basisQuat).multiply(horizontalLook).multiply(verticalLook);
     }
 }
